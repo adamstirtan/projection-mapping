@@ -43,19 +43,16 @@
     background-image:linear-gradient(rgba(255,255,255,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.12) 1px,transparent 1px);
     background-size:10% 10%}
   body.editor #grid.on{display:block}
-  body.fullwidth #grid.on{display:block}
-  /* Full-width edit mode: the canvas is always full-window, exactly like
-     output mode, so dragging corners here does not shift when you switch
-     to output. The panel becomes a floating overlay that slides away
+  /* Edit mode is always full-width: the canvas is full-window, exactly
+     like output mode, so dragging corners here does not shift when you
+     switch to output. The panel is a floating overlay that slides away
      instead of shrinking the canvas. */
-  body.fullwidth .app{display:block;height:100vh}
-  body.fullwidth .stage{width:100vw;height:100vh}
-  body.fullwidth aside{position:absolute;left:0;top:0;bottom:0;width:320px;z-index:20;box-shadow:4px 0 24px rgba(0,0,0,.6);transition:transform .2s ease}
-  body.fullwidth.panel-hidden aside{transform:translateX(-105%)}
+  .app{display:block;height:100vh}
+  .stage{width:100vw;height:100vh}
+  aside{position:absolute;left:0;top:0;bottom:0;width:320px;z-index:20;box-shadow:4px 0 24px rgba(0,0,0,.6);transition:transform .2s ease}
+  body.panel-hidden aside{transform:translateX(-105%)}
   #expandPanel{display:none}
-  body.fullwidth.panel-hidden #expandPanel{display:block}
-  body.fullwidth #collapsePanel{display:block}
-  #collapsePanel{display:none}
+  body.panel-hidden #expandPanel{display:block}
   .handle{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;border:2px solid #fff;background:var(--accent);box-shadow:0 0 0 3px rgba(0,0,0,.6);cursor:grab;touch-action:none;z-index:5}
   .handle:active{cursor:grabbing;transform:scale(1.15)}
   .handle::after{content:"";position:absolute;inset:7px;border-radius:50%;background:#000}
@@ -69,25 +66,23 @@
   body.output #exitOutput:hover{opacity:1}
   #exitOutput{display:none}
   body.output #exitOutput{display:block}
-  @media (max-width:760px){.app{grid-template-columns:1fr;grid-template-rows:46vh 1fr}aside{border-right:0;border-top:1px solid var(--line);order:2}.stage{order:1}}
+  @media (max-width:760px){aside{width:280px}}
 </style>
 </head>
 <body class="editor">
 <div class="app">
   <aside id="panel">
     <div>
-      <h1>Projection Mapper</h1>
-      <p>Free, offline, no account, no ads. Drag the orange handles to warp a surface onto a real wall or object.</p>
+      <div class="row" style="align-items:center">
+        <h1 style="flex:1">Projection Mapper</h1>
+        <button id="collapsePanel" title="Hide panel (H)">☰</button>
+      </div>
+      <p style="margin-top:2px"><a href="https://github.com/adamstirtan/projection-mapping" target="_blank" rel="noopener" style="color:var(--accent2)">GitHub: adamstirtan/projection-mapping</a></p>
       <div class="row">
         <button id="modeBtn" class="primary" title="Or press F">▶ Output mode (F)</button>
         <button id="fsBtn">⛶ Fullscreen</button>
       </div>
-      <div class="row">
-        <button id="fullWidthBtn" title="Keep the canvas full-size while editing">⛶ Full-width edit</button>
-        <button id="collapsePanel" title="Or press H in full-width edit">◀ Hide panel</button>
-      </div>
-      <p><strong>Full-width edit</strong> is the fix for mapping drift: the canvas stays full-window, exactly as in output mode, and this panel floats over it instead of shrinking it. Hide the panel to drag corners at full size, show it again to change settings — the shape will not shift when you switch to output.</p>
-      <p><strong>Output mode</strong> hides this panel and shows only the black canvas. Press <strong>F</strong> (or the Exit button) to come back. On a projector, open this page on the projector itself and use Output mode — no second window is needed.</p>
+      <p>Drag the orange handles to warp a surface onto a real surface.</p>
     </div>
 
     <div>
@@ -139,8 +134,8 @@
         <button id="loadBtn">⬆ Load project</button>
       </div>
       <input id="loadFile" type="file" accept="application/json,.json" style="display:none">
-      <p><strong>Important:</strong> a saved project stores corner positions, opacity, surface order, media type and media file <em>name</em> only. Media files themselves are <strong>not</strong> saved — re-upload them after loading.</p>
-      <p>Tip: start with the test pattern, align the four corners to the real surface, then switch the source to your image or video. Keep the projector as square-on to the surface as you can; extreme angles lose resolution.</p>
+      <p>Saved projects store layout and media file <em>names</em> only — re-upload media files after loading.</p>
+      <p>Tip: align with the test pattern first, then switch to your image or video.</p>
     </div>
   </aside>
 
@@ -148,7 +143,7 @@
     <canvas id="gl"></canvas>
     <div id="grid"></div>
     <div class="topbar">
-      <button id="expandPanel" title="Or press H in full-width edit">☰ Show panel</button>
+      <button id="expandPanel" title="Or press H">☰</button>
       <button id="exitOutput" title="Or press F">✕ Exit output</button>
     </div>
   </main>
@@ -446,23 +441,13 @@ document.getElementById('resetCorners').onclick=function(){ var s=selected(); if
 document.getElementById('gridToggle').onchange=function(e){ showGrid=e.target.checked; gridEl.classList.toggle('on',showGrid); };
 document.getElementById('patternToggle').onchange=function(e){ showPatternEverywhere=e.target.checked; surfaces.forEach(function(s){ s.textureSource=null; }); };
 
-/* ---------- Full-width edit mode ---------- */
-/* The whole point: in normal editor mode the panel takes 300px, so the
-   canvas is narrower than in output mode and the same corner fractions
-   land on a different-shaped quad. In full-width mode the canvas is
-   always 100vw x 100vh, panel shown or hidden, so what you drag is
-   exactly what the projector shows. */
-function setFullWidth(on){
-  document.body.classList.toggle('fullwidth', on);
-  if(!on) document.body.classList.remove('panel-hidden');
-  document.getElementById('fullWidthBtn').textContent=on?'✕ Exit full-width edit':'⛶ Full-width edit';
-  if(on){ gridEl.classList.toggle('on', showGrid); }
-}
+/* ---------- Panel visibility ---------- */
+/* Edit mode is always full-width, so hiding/showing the panel never
+   resizes the canvas: what you drag is exactly what the projector shows. */
 function togglePanel(){
-  if(!document.body.classList.contains('fullwidth')) return;
+  if(document.body.classList.contains('output')) return;
   document.body.classList.toggle('panel-hidden');
 }
-document.getElementById('fullWidthBtn').onclick=function(){ setFullWidth(!document.body.classList.contains('fullwidth')); };
 document.getElementById('collapsePanel').onclick=togglePanel;
 document.getElementById('expandPanel').onclick=togglePanel;
 
